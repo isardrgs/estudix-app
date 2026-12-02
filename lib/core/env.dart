@@ -6,7 +6,7 @@
 /// flutter run \
 ///   --dart-define=SUPABASE_URL=https://xxx.supabase.co \
 ///   --dart-define=SUPABASE_ANON_KEY=xxx \
-///   --dart-define=API_BASE_URL=http://127.0.0.1:8000
+///   --dart-define=API_BASE_URL=https://estudix-backend.onrender.com
 /// ```
 abstract final class Env {
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -15,7 +15,7 @@ abstract final class Env {
   );
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:8000',
+    defaultValue: 'https://estudix-backend.onrender.com',
   );
 
   static bool get hasSupabase =>
