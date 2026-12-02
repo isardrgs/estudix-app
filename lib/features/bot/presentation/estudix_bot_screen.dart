@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -52,6 +53,7 @@ class _EstudixBotScreenState extends ConsumerState<EstudixBotScreen> {
   _Step _step = _Step.askSubject;
   String _subject = '';
   SubjectModel? _createdSubject;
+  CancelToken? _generationCancelToken;
 
   double _progress = 0.0;
   String _progressLabel = '';
@@ -60,9 +62,28 @@ class _EstudixBotScreenState extends ConsumerState<EstudixBotScreen> {
   @override
   void dispose() {
     _progressTimer?.cancel();
+    _generationCancelToken?.cancel('Screen disposed');
+    if (_step != _Step.done && _createdSubject != null) {
+      final orphanId = _createdSubject!.id;
+      _createdSubject = null;
+      unawaited(
+        ref.read(subjectsProvider.notifier).deleteSubject(orphanId).catchError((_) {}),
+      );
+    }
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  Future<void> _cleanupOrphanSubject() async {
+    if (_step == _Step.done || _createdSubject == null) return;
+    final orphanId = _createdSubject!.id;
+    _createdSubject = null;
+    try {
+      await ref.read(subjectsProvider.notifier).deleteSubject(orphanId);
+    } catch (_) {
+      // Melhor esforço: se já não existir ou falhar rede, ignora.
+    }
   }
 
   void _add(_Msg m) {
@@ -216,6 +237,8 @@ class _EstudixBotScreenState extends ConsumerState<EstudixBotScreen> {
 
   void _exitScreen() {
     _stopProgressTimer();
+    _generationCancelToken?.cancel('User exited');
+    unawaited(_cleanupOrphanSubject());
     if (context.canPop()) {
       context.pop();
     } else {
@@ -224,6 +247,7 @@ class _EstudixBotScreenState extends ConsumerState<EstudixBotScreen> {
   }
 
   void _resetToAskSubject({String? userText}) {
+    unawaited(_cleanupOrphanSubject());
     if (userText != null) {
       _add(_Msg(userText, fromBot: false));
     }
@@ -366,15 +390,25 @@ class _EstudixBotScreenState extends ConsumerState<EstudixBotScreen> {
         ],
       );
 
+      _generationCancelToken?.cancel();
+      final cancelToken = CancelToken();
+      _generationCancelToken = cancelToken;
+
       final result = await ref
           .read(subjectsRepositoryProvider)
-          .generateFromTopic(subject.id, _subject);
+          .generateFromTopic(
+            subject.id,
+            _subject,
+            cancelToken: cancelToken,
+          );
       if (!mounted) return;
 
       _stopProgressTimer();
       _finish(result);
     } catch (e) {
       _stopProgressTimer();
+      if (e is DioException && e.type == DioExceptionType.cancel) return;
+      await _cleanupOrphanSubject();
       if (!mounted) return;
       _add(_Msg(
         'Ops! Não consegui gerar o conteúdo agora: '
@@ -439,13 +473,22 @@ class _EstudixBotScreenState extends ConsumerState<EstudixBotScreen> {
         ],
       );
 
-      final result = await repo.generateFromMaterial(upload.materialId);
+      _generationCancelToken?.cancel();
+      final cancelToken = CancelToken();
+      _generationCancelToken = cancelToken;
+
+      final result = await repo.generateFromMaterial(
+        upload.materialId,
+        cancelToken: cancelToken,
+      );
       if (!mounted) return;
 
       _stopProgressTimer();
       _finish(result);
     } catch (e) {
       _stopProgressTimer();
+      if (e is DioException && e.type == DioExceptionType.cancel) return;
+      await _cleanupOrphanSubject();
       if (!mounted) return;
       _add(_Msg(
         'Não foi possível processar esse material: '

@@ -92,6 +92,10 @@ class SubjectsRepository {
     return SubjectModel.fromJson(res.data ?? const {});
   }
 
+  Future<void> deleteSubject(String subjectId) async {
+    await _api.delete<void>('/subjects/$subjectId');
+  }
+
   Future<MaterialUploadResult> uploadMaterial(
     String subjectId,
     PlatformFile file, {
@@ -122,22 +126,28 @@ class SubjectsRepository {
     return MaterialUploadResult.fromJson(res.data ?? const {});
   }
 
-  Future<GenerationResult> generateFromMaterial(String materialId) async {
+  Future<GenerationResult> generateFromMaterial(
+    String materialId, {
+    CancelToken? cancelToken,
+  }) async {
     final res = await _api.post<Map<String, dynamic>>(
       '/materials/$materialId/generate',
       options: Options(receiveTimeout: const Duration(minutes: 3)),
+      cancelToken: cancelToken,
     );
     return GenerationResult.fromJson(res.data ?? const {});
   }
 
   Future<GenerationResult> generateFromTopic(
     String subjectId,
-    String topic,
-  ) async {
+    String topic, {
+    CancelToken? cancelToken,
+  }) async {
     final res = await _api.post<Map<String, dynamic>>(
       '/subjects/$subjectId/generate-from-topic',
       data: {'topic': topic.trim()},
       options: Options(receiveTimeout: const Duration(minutes: 3)),
+      cancelToken: cancelToken,
     );
     return GenerationResult.fromJson(res.data ?? const {});
   }
@@ -207,6 +217,25 @@ class SubjectsNotifier extends AsyncNotifier<List<SubjectModel>> {
         ];
         state = AsyncData(_sortSubjects(merged));
       }
+    } catch (e) {
+      if (previous != null) {
+        state = AsyncData(previous);
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> deleteSubject(String subjectId) async {
+    final previous = state.asData?.value;
+    if (previous != null) {
+      state = AsyncData([
+        for (final item in previous)
+          if (item.id != subjectId) item,
+      ]);
+    }
+
+    try {
+      await ref.read(subjectsRepositoryProvider).deleteSubject(subjectId);
     } catch (e) {
       if (previous != null) {
         state = AsyncData(previous);

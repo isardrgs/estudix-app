@@ -1,20 +1,71 @@
-﻿import 'package:flutter_svg/flutter_svg.dart';
+﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/network/api_error.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/subject_model.dart';
+import '../data/subjects_repository.dart';
 import 'subjects_widgets.dart';
 
-class SubjectHubScreen extends StatelessWidget {
+class SubjectHubScreen extends ConsumerWidget {
   const SubjectHubScreen({super.key, required this.subject});
 
   final SubjectModel subject;
 
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Excluir estudo?'),
+        content: Text(
+          'Tem certeza que deseja excluir "${subject.name}"? Todas as aulas, '
+          'exercícios, flashcards e histórico dessa matéria serão removidos.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await ref.read(subjectsProvider.notifier).deleteSubject(subject.id);
+      if (!context.mounted) return;
+      context.go(AppRoutes.home);
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              formatApiError(
+                e,
+                fallback: 'Não foi possível excluir a matéria.',
+              ),
+            ),
+          ),
+        );
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: Colors.white,
       bottomNavigationBar: EstudixBottomBar(
@@ -64,14 +115,53 @@ class SubjectHubScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  IconButton(
+                  PopupMenuButton<String>(
                     tooltip: 'Opções da matéria',
-                    onPressed: () => context.push(AppRoutes.subjectGrades(subject.id)),
                     icon: const FaIcon(
                       FontAwesomeIcons.barsStaggered,
                       color: Colors.white,
                       size: 22,
                     ),
+                    onSelected: (value) {
+                      if (value == 'grades') {
+                        context.push(AppRoutes.subjectGrades(subject.id));
+                      } else if (value == 'delete') {
+                        _confirmDelete(context, ref);
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'grades',
+                        child: Row(
+                          children: [
+                            FaIcon(
+                              FontAwesomeIcons.chartColumn,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
+                            SizedBox(width: 10),
+                            Text('Minhas notas'),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            FaIcon(
+                              FontAwesomeIcons.trashCan,
+                              size: 16,
+                              color: Colors.redAccent,
+                            ),
+                            SizedBox(width: 10),
+                            Text(
+                              'Excluir estudo',
+                              style: TextStyle(color: Colors.redAccent),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

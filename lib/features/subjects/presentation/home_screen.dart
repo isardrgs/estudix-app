@@ -63,6 +63,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  Future<void> _confirmDeleteSubject(SubjectModel s) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Excluir estudo?'),
+        content: Text(
+          'Tem certeza que deseja excluir "${s.name}"? Todas as aulas, '
+          'exercícios, flashcards e histórico dessa matéria serão removidos.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await ref.read(subjectsProvider.notifier).deleteSubject(s.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Estudo "${s.name}" excluído.')),
+        );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              formatApiError(
+                e,
+                fallback: 'Não foi possível excluir a matéria.',
+              ),
+            ),
+          ),
+        );
+    }
+  }
+
   void _onTab(EstudixTab tab) {
     switch (tab) {
       case EstudixTab.favorites:
@@ -266,6 +318,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       return _SubjectGrid(
                         subjects: visible,
                         onFavorite: _toggleFavorite,
+                        onDelete: _confirmDeleteSubject,
                       );
                     },
                   ),
@@ -521,10 +574,15 @@ class _SearchBar extends StatelessWidget {
 
 /// Grid assimétrico: linhas alternando 2 cards verticais e 1 card horizontal.
 class _SubjectGrid extends StatelessWidget {
-  const _SubjectGrid({required this.subjects, required this.onFavorite});
+  const _SubjectGrid({
+    required this.subjects,
+    required this.onFavorite,
+    required this.onDelete,
+  });
 
   final List<SubjectModel> subjects;
   final ValueChanged<SubjectModel> onFavorite;
+  final ValueChanged<SubjectModel> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -540,6 +598,7 @@ class _SubjectGrid extends StatelessWidget {
             child: _SubjectCard(
               subject: subjects[i],
               onFavorite: onFavorite,
+              onDelete: onDelete,
               isWide: true,
             ),
           ),
@@ -557,6 +616,7 @@ class _SubjectGrid extends StatelessWidget {
                   child: _SubjectCard(
                     subject: a,
                     onFavorite: onFavorite,
+                    onDelete: onDelete,
                     isWide: false,
                   ),
                 ),
@@ -567,6 +627,7 @@ class _SubjectGrid extends StatelessWidget {
                       : _SubjectCard(
                           subject: b,
                           onFavorite: onFavorite,
+                          onDelete: onDelete,
                           isWide: false,
                         ),
                 ),
@@ -587,11 +648,13 @@ class _SubjectCard extends StatelessWidget {
   const _SubjectCard({
     required this.subject,
     required this.onFavorite,
+    required this.onDelete,
     required this.isWide,
   });
 
   final SubjectModel subject;
   final ValueChanged<SubjectModel> onFavorite;
+  final ValueChanged<SubjectModel> onDelete;
   final bool isWide;
 
   @override
@@ -678,6 +741,19 @@ class _SubjectCard extends StatelessWidget {
                     color: subject.isFavorite
                         ? starColor
                         : (isWhite ? Colors.black38 : Colors.white70),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 2,
+                top: 2,
+                child: IconButton(
+                  tooltip: 'Excluir estudo',
+                  onPressed: () => onDelete(subject),
+                  icon: FaIcon(
+                    FontAwesomeIcons.trashCan,
+                    size: 18,
+                    color: isWhite ? Colors.black38 : Colors.white70,
                   ),
                 ),
               ),
