@@ -83,6 +83,16 @@ final GoRouter appRouter = GoRouter(
   },
   routes: [
     GoRoute(
+      path: '/',
+      redirect: (_, _) =>
+          AuthService.instance.isAuthenticated ? AppRoutes.home : AppRoutes.welcome,
+    ),
+    GoRoute(
+      path: '/login-callback',
+      redirect: (_, _) =>
+          AuthService.instance.isAuthenticated ? AppRoutes.home : AppRoutes.welcome,
+    ),
+    GoRoute(
       path: AppRoutes.welcome,
       builder: (_, _) => const WelcomeScreen(),
     ),

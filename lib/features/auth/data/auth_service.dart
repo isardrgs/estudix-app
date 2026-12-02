@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_config.dart';
@@ -67,6 +68,7 @@ class AuthService {
         email: email.trim(),
         password: password,
         data: {'name': name.trim()},
+        emailRedirectTo: kIsWeb ? null : SupabaseConfig.authRedirectUrl,
       );
       // RNG01: Quando a confirmação de e-mail está ativa no Supabase, um
       // cadastro duplicado pode retornar `user.identities == []` sem lançar
@@ -91,7 +93,10 @@ class AuthService {
 
   Future<void> resetPassword(String email) async {
     try {
-      await _client.auth.resetPasswordForEmail(email.trim());
+      await _client.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: kIsWeb ? null : SupabaseConfig.authRedirectUrl,
+      );
     } on AuthException catch (e) {
       throw AuthFailure(_mapAuthError(e));
     } on AuthFailure {

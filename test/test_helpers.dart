@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:estudix/core/network/api_client.dart';
 import 'package:estudix/core/router/app_router.dart';
 import 'package:estudix/core/theme/app_colors.dart';
@@ -194,8 +195,9 @@ class FakeSubjectsRepository extends SubjectsRepository {
   @override
   Future<GenerationResult> generateFromTopic(
     String subjectId,
-    String topic,
-  ) async {
+    String topic, {
+    CancelToken? cancelToken,
+  }) async {
     return const GenerationResult(
       quizId: 'quiz-gen-1',
       lessonIds: ['lesson-gen-1', 'lesson-gen-2'],

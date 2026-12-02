@@ -4,6 +4,8 @@ import '../env.dart';
 
 /// Inicialização Singleton do cliente Supabase usando [Env].
 abstract final class SupabaseConfig {
+  static const String authRedirectUrl = 'estudix://login-callback';
+
   static String get url => Env.supabaseUrl;
   static String get anonKey => Env.supabaseAnonKey;
 
